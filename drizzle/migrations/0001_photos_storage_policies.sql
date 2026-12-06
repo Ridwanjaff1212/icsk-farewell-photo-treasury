@@ -1,0 +1,2 @@
+CREATE POLICY "Anyone can view album files" ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'photos');
+CREATE POLICY "Anyone can upload album files" ON storage.objects FOR INSERT TO anon, authenticated WITH CHECK (bucket_id = 'photos');
