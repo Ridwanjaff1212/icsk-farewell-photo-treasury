@@ -35,7 +35,7 @@ export async function fetchPhotos(): Promise<Array<AlbumPhoto>> {
   }
   const urls = new Map<string, string>();
   for (const item of signed) {
-    if (item.path !== null && item.signedUrl !== "") {
+    if (item.path !== null && item.signedUrl !== null && item.signedUrl !== "") {
       urls.set(item.path, item.signedUrl);
     }
   }
@@ -122,4 +122,28 @@ export function loadIds(key: string): Array<string> {
 
 export function saveIds(key: string, ids: Array<string>): void {
   window.localStorage.setItem(key, JSON.stringify(ids));
+}
+
+export async function downloadKeepsake(photos: Array<AlbumPhoto>, onProgress: (done: number) => void): Promise<void> {
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  let done = 0;
+  await Promise.all(
+    photos.map(async (p, i) => {
+      const blob = await (await fetch(p.url)).blob();
+      const ext = p.path.split(".").pop() ?? "jpg";
+      zip.file(`${String(i + 1).padStart(3, "0")}-${p.guestName.replaceAll(/\s+/gu, "-")}.${ext}`, blob);
+      done += 1;
+      onProgress(done);
+    }),
+  );
+  const out = await zip.generateAsync({ type: "blob" });
+  const href = URL.createObjectURL(out);
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = "ICSK-Class-10-Keepsake.zip";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(href);
 }

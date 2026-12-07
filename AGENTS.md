@@ -54,3 +54,8 @@ belong to this project, so change one only when the user asks for a different
 standard. Only Oxlint loads `tools/oxlint/`, `@cloudflare/oxlint-config`,
 `@oxlint/plugins` and `oxlint-tsgolint`, so keep them even when a tool reports
 them unused.
+
+## Architecture
+- Guests use the album without accounts: `photos` table and private `photos` storage bucket allow anon select/insert; images shown via signed URLs (workspace blocks public buckets).
+- Hearts go through the `heart_photo` security-definer RPC so guests can't edit rows directly.
+- Favorites, "mine" and hearted state are per-device in localStorage (no accounts to tie them to).

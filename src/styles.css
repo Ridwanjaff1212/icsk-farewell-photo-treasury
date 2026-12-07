@@ -70,9 +70,9 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-sans: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: "Familjen Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bodoni Moda", "Didot", serif;
+  --font-mono: "Familjen Grotesk", ui-sans-serif, sans-serif;
 }
 
 :root {
@@ -151,4 +151,31 @@
 
 @media (prefers-reduced-motion: reduce) {
   .text-silver, .animate-rise { animation: none; }
+}
+
+@keyframes letter-in {
+  from { opacity: 0; transform: translateY(0.35em) rotate(4deg); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@utility animate-letter {
+  display: inline-block;
+  animation: letter-in 0.9s cubic-bezier(0.2, 0.7, 0.1, 1) both;
+}
+@utility text-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--primary);
+}
+@keyframes kenburns {
+  from { transform: scale(1); }
+  to { transform: scale(1.12) translate(-1.5%, -1%); }
+}
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@utility animate-marquee {
+  animation: marquee 60s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-letter, .animate-marquee { animation: none; }
 }

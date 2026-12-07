@@ -2,10 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
-import { Heart, Play, Plus, QrCode, Star, X } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { ArrowDown, Download, Heart, Loader2, Play, Plus, Star } from "lucide-react";
 import { toast } from "sonner";
-import { fetchPhotos, heartPhoto, loadIds, saveIds } from "@/lib/album";
+import { downloadKeepsake, fetchPhotos, heartPhoto, loadIds, saveIds } from "@/lib/album";
 import type { AlbumPhoto } from "@/lib/album";
 import { UploadPanel } from "@/components/album/UploadPanel";
 import { Viewer } from "@/components/album/Viewer";
@@ -13,10 +12,10 @@ import { Viewer } from "@/components/album/Viewer";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ICSK Farewell — Shared Album" },
-      { name: "description", content: "Scan, share and keep every photo from the ICSK Farewell in one shared album." },
-      { property: "og:title", content: "ICSK Farewell — Shared Album" },
-      { property: "og:description", content: "Scan, share and keep every photo from the ICSK Farewell." },
+      { title: "ICSK Class 10 — Farewell Album" },
+      { name: "description", content: "Scan, share and keep every photo from the ICSK Farewell — the ICSK Class 10 farewell album." },
+      { property: "og:title", content: "ICSK Class 10 — Farewell Album" },
+      { property: "og:description", content: "Scan, share and keep every photo from the ICSK Class 10 farewell." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -37,15 +36,13 @@ function Index(): ReactElement {
   const [hearted, setHearted] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<Filter>("all");
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [qrOpen, setQrOpen] = useState(false);
+  const [zipping, setZipping] = useState<number | null>(null);
   const [viewer, setViewer] = useState<{ index: number; slideshow: boolean } | null>(null);
-  const [origin, setOrigin] = useState("");
 
   useEffect(() => {
     setFavorites(new Set(loadIds(FAV_KEY)));
     setMine(new Set(loadIds(MINE_KEY)));
     setHearted(new Set(loadIds(HEART_KEY)));
-    setOrigin(window.location.origin);
     setReady(true);
   }, []);
 
@@ -81,6 +78,19 @@ function Index(): ReactElement {
     heartPhoto(id).catch(() => { toast.error("Couldn't send your heart"); });
   };
 
+  const keepsake = (): void => {
+    const favs = photos.filter((p) => favorites.has(p.id));
+    if (favs.length === 0) {
+      toast("Star a few photos first — they'll be bundled into your keepsake.");
+      return;
+    }
+    setZipping(0);
+    downloadKeepsake(favs, setZipping)
+      .then(() => toast.success("Keepsake saved"))
+      .catch(() => { toast.error("Couldn't build your keepsake. Try again."); })
+      .finally(() => { setZipping(null); });
+  };
+
   const onUploaded = (ids: Array<string>): void => {
     const next = new Set([...mine, ...ids]);
     setMine(next);
@@ -90,39 +100,14 @@ function Index(): ReactElement {
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
-      <header className="border-b border-border">
-        <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center px-4 py-3 md:px-8">
-          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-muted-foreground">ICSK · Class of 2026</p>
-          <button type="button" onClick={() => { setQrOpen(true); }} className="flex items-center gap-2 border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] hover:bg-accent">
-            <QrCode className="size-4" /> Share QR
-          </button>
-        </div>
-      </header>
+      <Intro photos={photos} onAdd={() => { setUploadOpen(true); }} />
 
-      <section className="border-b border-border">
-        <div className="mx-auto grid max-w-7xl md:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="border-border px-4 py-12 md:border-r md:px-8 md:py-20">
-            <p className="animate-rise font-mono text-xs uppercase tracking-[0.3em] text-muted-foreground">Shared album — 001</p>
-            <h1 className="animate-rise mt-4 font-display text-[18vw] font-extrabold uppercase leading-[0.82] tracking-[-0.04em] md:text-[9.5rem]">
-              ICSK<br /><span className="text-silver">Farewell</span>
-            </h1>
-            <p className="animate-rise mt-8 max-w-md text-base text-muted-foreground">
-              Every photo from tonight, in one place. Add yours, browse everyone's, keep the ones you love.
-            </p>
-            <button
-              type="button"
-              onClick={() => { setUploadOpen(true); }}
-              className="animate-rise mt-8 inline-flex h-14 items-center gap-3 bg-primary px-8 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground transition-transform hover:-translate-y-0.5"
-            >
-              <Plus className="size-5" /> Add your photos
-            </button>
-          </div>
-          <div className="grid grid-cols-2 border-t border-border md:grid-cols-1 md:border-t-0">
-            <Stat label="Photos" value={photos.length} />
-            <Stat label="Contributors" value={contributors} />
-            <Stat label="Your favorites" value={favorites.size} />
-            <Stat label="Hearts given" value={photos.reduce((s, p) => s + p.hearts, 0)} />
-          </div>
+      <section id="album" className="border-y border-border">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 md:grid-cols-4">
+          <Stat label="Photographs" value={photos.length} />
+          <Stat label="Contributors" value={contributors} />
+          <Stat label="Hearts" value={photos.reduce((sum, p) => sum + p.hearts, 0)} />
+          <Stat label="Your stars" value={favorites.size} />
         </div>
       </section>
 
@@ -138,18 +123,29 @@ function Index(): ReactElement {
                 onClick={() => { setFilter(f); }}
                 className={`px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] transition-colors md:px-4 ${filter === f ? "bg-primary text-primary-foreground" : "bg-background hover:bg-accent"}`}
               >
-                {f === "all" ? "All" : f === "favorites" ? "Favorites" : "Mine"}
+                {f === "all" ? "Everyone" : f === "favorites" ? "Starred" : "Mine"}
               </button>
             ))}
           </div>
+          <div className="flex gap-2">
           <button
             type="button"
             disabled={shown.length === 0}
             onClick={() => { setViewer({ index: 0, slideshow: true }); }}
             className="flex items-center gap-2 border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] hover:bg-accent disabled:opacity-30"
           >
-            <Play className="size-3.5" /> Slideshow
+            <Play className="size-3.5" /> <span className="hidden sm:inline">Slideshow</span>
           </button>
+          <button
+            type="button"
+            disabled={zipping !== null}
+            onClick={keepsake}
+            className="flex items-center gap-2 border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] hover:bg-accent disabled:opacity-60"
+          >
+            {zipping === null ? <Download className="size-3.5" /> : <Loader2 className="size-3.5 animate-spin" />}
+            <span className="hidden sm:inline">{zipping === null ? "Keepsake" : `${zipping}/${favorites.size}`}</span>
+          </button>
+          </div>
         </div>
       </div>
 
@@ -162,7 +158,7 @@ function Index(): ReactElement {
         ) : null}
         {!isPending && !isError && shown.length === 0 ? (
           <Empty
-            title={filter === "all" ? "The album is empty" : filter === "favorites" ? "No favorites yet" : "You haven't shared yet"}
+            title={filter === "all" ? "The album is empty" : filter === "favorites" ? "Nothing starred yet" : "You haven't shared yet"}
             body={filter === "favorites" ? "Tap the star on any photo to keep it here." : "Be the first — add a photo from tonight."}
           />
         ) : null}
@@ -184,7 +180,7 @@ function Index(): ReactElement {
 
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-7xl justify-between px-4 py-6 font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground md:px-8">
-          <span>ICSK Farewell</span><span>Keep the memories</span>
+          <span>ICSK · Class 10</span><span>Until we meet again</span>
         </div>
       </footer>
 
@@ -199,7 +195,7 @@ function Index(): ReactElement {
 
       <UploadPanel open={uploadOpen} onClose={() => { setUploadOpen(false); }} onUploaded={onUploaded} />
 
-      {viewer !== null ? (
+      {viewer === null ? null : (
         <Viewer
           photos={shown}
           index={viewer.index}
@@ -211,34 +207,17 @@ function Index(): ReactElement {
           onFavorite={toggleFav}
           onHeart={heart}
         />
-      ) : null}
+      )}
 
-      {qrOpen ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-background/90 p-4 backdrop-blur" role="dialog" aria-modal="true" aria-label="Share QR code">
-          <div className="animate-rise w-full max-w-sm border border-border bg-background">
-            <div className="flex items-center justify-between border-b border-border px-5 py-3">
-              <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">Scan to join</p>
-              <button type="button" aria-label="Close" onClick={() => { setQrOpen(false); }} className="grid size-8 place-items-center hover:bg-accent"><X className="size-4" /></button>
-            </div>
-            <div className="p-8">
-              <div className="bg-primary p-5">
-                {origin === "" ? null : <QRCodeSVG value={origin} size={512} bgColor="transparent" fgColor="currentColor" className="h-auto w-full text-primary-foreground" />}
-              </div>
-              <p className="mt-6 font-display text-2xl font-extrabold uppercase">ICSK <span className="text-silver">Farewell</span></p>
-              <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{origin}</p>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }
 
 function Stat({ label, value }: { label: string; value: number }): ReactElement {
   return (
-    <div className="flex flex-col justify-between border-b border-r border-border p-5 md:border-r-0">
+    <div className="flex flex-col justify-between border-r border-border p-5 last:border-r-0 md:p-8">
       <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">{label}</p>
-      <p className="mt-6 font-display text-5xl font-extrabold tabular-nums">{String(value).padStart(2, "0")}</p>
+      <p className="mt-6 font-display text-5xl italic tabular-nums md:text-6xl">{String(value).padStart(2, "0")}</p>
     </div>
   );
 }
@@ -246,7 +225,7 @@ function Stat({ label, value }: { label: string; value: number }): ReactElement 
 function Empty({ title, body }: { title: string; body: string }): ReactElement {
   return (
     <div className="border border-dashed border-border px-6 py-20 text-center">
-      <p className="font-display text-2xl font-bold uppercase">{title}</p>
+      <p className="font-display text-3xl italic">{title}</p>
       <p className="mt-2 text-sm text-muted-foreground">{body}</p>
     </div>
   );
@@ -289,5 +268,64 @@ function Tile({ photo, priority, fav, hearted, onOpen, onFav, onHeart }: TilePro
         </div>
       </figcaption>
     </figure>
+  );
+}
+
+const WORD = "Farewell";
+
+function Intro({ photos, onAdd }: { photos: Array<AlbumPhoto>; onAdd: () => void }): ReactElement {
+  const strip = photos.slice(0, 12);
+  return (
+    <section className="relative flex min-h-[100svh] flex-col overflow-hidden">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center px-4 pt-5 md:px-8">
+        <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-muted-foreground">Indian Community School Kuwait</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-muted-foreground">MMXXVI</p>
+      </div>
+
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 md:px-8">
+        <div className="flex items-end gap-4 md:gap-8">
+          <span className="animate-letter font-sans text-sm font-semibold uppercase tracking-[0.5em] md:text-base" style={{ animationDelay: "100ms" }}>ICSK</span>
+          <span className="h-px flex-1 bg-border" />
+          <span className="animate-letter font-sans text-sm font-semibold uppercase tracking-[0.5em] md:text-base" style={{ animationDelay: "200ms" }}>Class</span>
+        </div>
+        <div className="relative mt-2 flex items-center">
+          <h1 className="font-display text-[26vw] font-normal italic leading-[1] tracking-[-0.03em] md:text-[13rem]" aria-label="ICSK Class 10 Farewell">
+            {WORD.split("").map((ch, i) => (
+              <span key={`${ch}-${i}`} className="animate-letter text-silver" style={{ animationDelay: `${300 + i * 70}ms` }}>{ch}</span>
+            ))}
+          </h1>
+        </div>
+        <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-end gap-6 md:gap-10">
+          <span className="animate-letter font-display text-[34vw] font-black leading-[0.75] tracking-[-0.06em] text-outline md:text-[17rem]" style={{ animationDelay: "900ms" }}>10</span>
+          <div className="animate-rise min-w-0 pb-3" style={{ animationDelay: "1200ms" }}>
+            <p className="max-w-sm font-display text-xl italic leading-snug text-muted-foreground md:text-3xl">
+              Ten years of corridors, laughter and late bells — gathered in one album.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={onAdd}
+                className="inline-flex h-12 items-center gap-3 bg-primary px-6 font-sans text-xs font-bold uppercase tracking-[0.3em] text-primary-foreground transition-transform hover:-translate-y-0.5 md:h-14 md:px-8"
+              >
+                <Plus className="size-4" /> Add your photos
+              </button>
+              <a href="#album" className="inline-flex h-12 items-center gap-3 border border-border px-6 font-sans text-xs font-bold uppercase tracking-[0.3em] hover:bg-accent md:h-14">
+                <ArrowDown className="size-4" /> View album
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {strip.length > 0 ? (
+        <div className="relative border-t border-border py-3" aria-hidden="true">
+          <div className="animate-marquee flex w-max gap-3">
+            {[...strip, ...strip].map((p, i) => (
+              <img key={`${p.id}-${i}`} src={p.url} alt="" className="h-24 w-auto grayscale transition hover:grayscale-0 md:h-32" />
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }

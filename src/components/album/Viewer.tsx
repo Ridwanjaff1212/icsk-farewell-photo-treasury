@@ -30,10 +30,7 @@ export function Viewer(props: Props): ReactElement | null {
   }, [index, total, onIndex]);
 
   useEffect(() => {
-    if (!playing) {
-      return;
-    }
-    const t = window.setTimeout(() => { go(1); }, 4000);
+    const t = playing ? window.setTimeout(() => { go(1); }, 5000) : 0;
     return () => { window.clearTimeout(t); };
   }, [playing, go]);
 
@@ -70,7 +67,8 @@ export function Viewer(props: Props): ReactElement | null {
       </div>
 
       <div className="relative flex min-h-0 flex-1 items-center justify-center p-4">
-        <img key={photo.id} src={photo.url} alt={photo.caption ?? `Photo by ${photo.guestName}`} className="animate-rise max-h-full max-w-full object-contain" />
+        <img key={photo.id} src={photo.url} alt={photo.caption ?? `Photo by ${photo.guestName}`} className="animate-rise max-h-full max-w-full object-contain"
+          style={playing ? { animation: "kenburns 5s ease-out forwards" } : undefined} />
         <button type="button" aria-label="Previous photo" onClick={() => { go(-1); }} className="absolute left-2 top-1/2 grid size-12 -translate-y-1/2 place-items-center border border-border bg-background/70 hover:bg-accent md:left-6">
           <ChevronLeft className="size-5" />
         </button>
@@ -79,14 +77,14 @@ export function Viewer(props: Props): ReactElement | null {
         </button>
         {playing ? (
           <div className="absolute bottom-0 left-0 h-px w-full bg-border">
-            <div key={`${photo.id}-bar`} className="h-full bg-primary" style={{ animation: "grow 4s linear forwards" }} />
+            <div key={`${photo.id}-bar`} className="h-full bg-primary" style={{ animation: "grow 5s linear forwards" }} />
           </div>
         ) : null}
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-t border-border px-4 py-4 md:px-6">
         <div className="min-w-0">
-          <p className="truncate font-display text-lg font-bold uppercase">{photo.guestName}</p>
+          <p className="truncate font-display text-2xl italic">{photo.guestName}</p>
           <p className="truncate text-sm text-muted-foreground">
             {[photo.guestRole, photo.caption].filter((v) => v !== null && v !== "").join(" — ")}
           </p>

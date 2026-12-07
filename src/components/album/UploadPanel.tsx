@@ -91,8 +91,8 @@ export function UploadPanel({ open, onClose, onUploaded }: Props): ReactElement 
       <div className="animate-rise flex h-full w-full max-w-xl flex-col border-l border-border bg-background">
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">Step 01 — 02</p>
-            <h2 className="font-display text-2xl font-bold uppercase tracking-tight">Add your photos</h2>
+            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">ICSK · Class 10</p>
+            <h2 className="font-display text-3xl italic">Add your photos</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid size-10 place-items-center border border-border hover:bg-accent">
             <X className="size-4" />
@@ -105,12 +105,12 @@ export function UploadPanel({ open, onClose, onUploaded }: Props): ReactElement 
             <div className="grid grid-cols-2 gap-px border border-border bg-border">
               <label className="flex cursor-pointer flex-col items-start gap-6 bg-background p-5 transition-colors hover:bg-accent">
                 <ImagePlus className="size-6" />
-                <span className="font-display text-lg font-bold uppercase">From gallery</span>
+                <span className="font-display text-xl italic">From gallery</span>
                 <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
               </label>
               <label className="flex cursor-pointer flex-col items-start gap-6 bg-background p-5 transition-colors hover:bg-accent">
                 <Camera className="size-6" />
-                <span className="font-display text-lg font-bold uppercase">Take a photo</span>
+                <span className="font-display text-xl italic">Take a photo</span>
                 <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
               </label>
             </div>
@@ -147,7 +147,7 @@ export function UploadPanel({ open, onClose, onUploaded }: Props): ReactElement 
             type="button"
             disabled={!canSend}
             onClick={() => { void submit(); }}
-            className="flex h-14 w-full items-center justify-center gap-3 bg-primary font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground transition-opacity disabled:opacity-30"
+            className="flex h-14 w-full items-center justify-center gap-3 bg-primary font-sans text-xs font-bold uppercase tracking-[0.3em] text-primary-foreground transition-opacity disabled:opacity-30"
           >
             {busy ? <><Loader2 className="size-4 animate-spin" /> Uploading {done}/{picked.length}</> : `Share ${picked.length > 0 ? picked.length : ""} to album`}
           </button>
