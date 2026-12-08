@@ -179,3 +179,15 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-letter, .animate-marquee { animation: none; }
 }
+@keyframes twinkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.6) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+@keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+.sparkle { animation: twinkle 3.2s ease-in-out infinite; }
+.orbit { animation: spin-slow 60s linear infinite; }
+.live-dot { animation: pulse-dot 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sparkle, .orbit, .live-dot { animation: none; }
+}

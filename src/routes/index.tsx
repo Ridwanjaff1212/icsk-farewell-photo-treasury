@@ -2,9 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
-import { ArrowDown, Download, Heart, Loader2, Play, Plus, Star } from "lucide-react";
+import { ArrowDown, Download, Heart, Loader2, Play, Plus, RefreshCw, Star } from "lucide-react";
 import { toast } from "sonner";
-import { downloadKeepsake, fetchPhotos, heartPhoto, loadIds, saveIds } from "@/lib/album";
+import { downloadKeepsake, fetchPhotos, fetchRemoteFavorites, getSyncCode, heartPhoto, loadIds, saveIds, saveRemoteFavorites, setSyncCode } from "@/lib/album";
 import type { AlbumPhoto } from "@/lib/album";
 import { UploadPanel } from "@/components/album/UploadPanel";
 import { Viewer } from "@/components/album/Viewer";
@@ -12,9 +12,9 @@ import { Viewer } from "@/components/album/Viewer";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ICSK Class 10 — Farewell Album" },
-      { name: "description", content: "Scan, share and keep every photo from the ICSK Farewell — the ICSK Class 10 farewell album." },
-      { property: "og:title", content: "ICSK Class 10 — Farewell Album" },
+      { title: "Farewell 2k26 — ICSK Live Photo Wall" },
+      { name: "description", content: "Scan, share and keep every photo from the ICSK Farewell — the Farewell 2k26 live photo wall." },
+      { property: "og:title", content: "Farewell 2k26 — ICSK Live Photo Wall" },
       { property: "og:description", content: "Scan, share and keep every photo from the ICSK Class 10 farewell." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -37,14 +37,43 @@ function Index(): ReactElement {
   const [filter, setFilter] = useState<Filter>("all");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [zipping, setZipping] = useState<number | null>(null);
+  const [code, setCode] = useState("");
   const [viewer, setViewer] = useState<{ index: number; slideshow: boolean } | null>(null);
 
   useEffect(() => {
     setFavorites(new Set(loadIds(FAV_KEY)));
     setMine(new Set(loadIds(MINE_KEY)));
     setHearted(new Set(loadIds(HEART_KEY)));
+    const c = getSyncCode();
+    setCode(c);
+    fetchRemoteFavorites(c)
+      .then((remote) => {
+        const merged = new Set([...loadIds(FAV_KEY), ...remote]);
+        setFavorites(merged);
+        saveIds(FAV_KEY, [...merged]);
+        return saveRemoteFavorites(c, [...merged]);
+      })
+      .catch(() => { toast.error("Couldn't sync your stars"); });
     setReady(true);
   }, []);
+
+  const linkDevice = (): void => {
+    const input = window.prompt("Enter the 6-character code from your other device");
+    if (input === null) { return; }
+    const next = input.trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/u.test(next)) { toast.error("That code doesn't look right"); return; }
+    fetchRemoteFavorites(next)
+      .then((remote) => {
+        const merged = new Set([...favorites, ...remote]);
+        setSyncCode(next);
+        setCode(next);
+        setFavorites(merged);
+        saveIds(FAV_KEY, [...merged]);
+        toast.success("Stars synced with your other device");
+        return saveRemoteFavorites(next, [...merged]);
+      })
+      .catch(() => { toast.error("Couldn't link that code"); });
+  };
 
   const { data: photos = [], isPending, isError } = useQuery({
     queryKey: ["photos"],
@@ -66,6 +95,9 @@ function Index(): ReactElement {
       const next = new Set(prev);
       if (next.has(id)) { next.delete(id); } else { next.add(id); }
       saveIds(FAV_KEY, [...next]);
+      if (code !== "") {
+        saveRemoteFavorites(code, [...next]).catch(() => { toast.error("Couldn't save your star"); });
+      }
       return next;
     });
   };
@@ -110,6 +142,15 @@ function Index(): ReactElement {
           <Stat label="Your stars" value={favorites.size} />
         </div>
       </section>
+
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 md:px-8">
+        <p className="min-w-0 truncate font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+          Your stars code · <span className="text-foreground">{code}</span>
+        </p>
+        <button type="button" onClick={linkDevice} className="flex shrink-0 items-center gap-2 border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] hover:bg-accent">
+          <RefreshCw className="size-3.5" /> Use on another phone
+        </button>
+      </div>
 
       <div className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 md:px-8">
@@ -180,7 +221,7 @@ function Index(): ReactElement {
 
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-7xl justify-between px-4 py-6 font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground md:px-8">
-          <span>ICSK · Class 10</span><span>Until we meet again</span>
+          <span>Farewell 2k26</span><span>Until we meet again</span>
         </div>
       </footer>
 
@@ -273,33 +314,59 @@ function Tile({ photo, priority, fav, hearted, onOpen, onFav, onHeart }: TilePro
 
 const WORD = "Farewell";
 
+function Sparkle({ className, delay }: { className: string; delay: string }): ReactElement {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={`sparkle absolute fill-primary ${className}`} style={{ animationDelay: delay }}>
+      <path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" />
+    </svg>
+  );
+}
+
+function Orbit(): ReactElement {
+  return (
+    <svg viewBox="0 0 400 400" aria-hidden="true" className="orbit pointer-events-none absolute -right-24 top-10 size-[70vw] max-w-[520px] opacity-40 md:right-0">
+      <circle cx="200" cy="200" r="190" fill="none" stroke="var(--border)" strokeWidth="1" />
+      <circle cx="200" cy="200" r="140" fill="none" stroke="var(--border)" strokeWidth="1" strokeDasharray="2 8" />
+      <path id="ring" d="M200,200 m-165,0 a165,165 0 1,1 330,0 a165,165 0 1,1 -330,0" fill="none" />
+      <text fill="var(--muted-foreground)" fontSize="11" letterSpacing="6">
+        <textPath href="#ring">FAREWELL 2K26 · ICSK · LIVE PHOTO WALL · UNTIL WE MEET AGAIN ·</textPath>
+      </text>
+      <circle cx="390" cy="200" r="4" fill="var(--primary)" />
+    </svg>
+  );
+}
+
 function Intro({ photos, onAdd }: { photos: Array<AlbumPhoto>; onAdd: () => void }): ReactElement {
   const strip = photos.slice(0, 12);
   return (
     <section className="relative flex min-h-[100svh] flex-col overflow-hidden">
+      <Orbit />
+      <Sparkle className="left-[8%] top-[22%] size-5" delay="0s" />
+      <Sparkle className="right-[14%] top-[58%] size-3" delay="1.2s" />
+      <Sparkle className="left-[46%] top-[12%] size-4" delay="2.1s" />
       <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center px-4 pt-5 md:px-8">
         <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-muted-foreground">Indian Community School Kuwait</p>
-        <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-muted-foreground">MMXXVI</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-muted-foreground"><span className="live-dot mr-2 inline-block size-1.5 bg-primary align-middle" />Live Photo Wall</p>
       </div>
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 md:px-8">
         <div className="flex items-end gap-4 md:gap-8">
           <span className="animate-letter font-sans text-sm font-semibold uppercase tracking-[0.5em] md:text-base" style={{ animationDelay: "100ms" }}>ICSK</span>
           <span className="h-px flex-1 bg-border" />
-          <span className="animate-letter font-sans text-sm font-semibold uppercase tracking-[0.5em] md:text-base" style={{ animationDelay: "200ms" }}>Class</span>
+          <span className="animate-letter font-sans text-sm font-semibold uppercase tracking-[0.5em] md:text-base" style={{ animationDelay: "200ms" }}>Class 10</span>
         </div>
         <div className="relative mt-2 flex items-center">
-          <h1 className="font-display text-[26vw] font-normal italic leading-[1] tracking-[-0.03em] md:text-[13rem]" aria-label="ICSK Class 10 Farewell">
+          <h1 className="font-display text-[26vw] font-normal italic leading-[1] tracking-[-0.03em] md:text-[13rem]" aria-label="Farewell 2k26">
             {WORD.split("").map((ch, i) => (
               <span key={`${ch}-${i}`} className="animate-letter text-silver" style={{ animationDelay: `${300 + i * 70}ms` }}>{ch}</span>
             ))}
           </h1>
         </div>
-        <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-end gap-6 md:gap-10">
-          <span className="animate-letter font-display text-[34vw] font-black leading-[0.75] tracking-[-0.06em] text-outline md:text-[17rem]" style={{ animationDelay: "900ms" }}>10</span>
+        <div className="mt-2 grid grid-cols-1 items-end gap-6 md:grid-cols-[auto_minmax(0,1fr)] md:gap-10">
+          <span className="animate-letter font-display text-[30vw] font-black leading-[0.75] tracking-[-0.06em] text-outline md:text-[15rem]" style={{ animationDelay: "900ms" }}>2k26</span>
           <div className="animate-rise min-w-0 pb-3" style={{ animationDelay: "1200ms" }}>
             <p className="max-w-sm font-display text-xl italic leading-snug text-muted-foreground md:text-3xl">
-              Ten years of corridors, laughter and late bells — gathered in one album.
+              Every photo from tonight, on one live wall. Snap it, share it, keep it.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <button

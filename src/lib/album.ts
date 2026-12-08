@@ -147,3 +147,36 @@ export async function downloadKeepsake(photos: Array<AlbumPhoto>, onProgress: (d
   a.remove();
   URL.revokeObjectURL(href);
 }
+
+const SYNC_KEY = "icsk-sync-code";
+
+export function getSyncCode(): string {
+  const existing = window.localStorage.getItem(SYNC_KEY);
+  if (existing !== null && /^[A-Z0-9]{6}$/u.test(existing)) {
+    return existing;
+  }
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  const code = Array.from(bytes, (b) => alphabet[b % alphabet.length] ?? "A").join("");
+  window.localStorage.setItem(SYNC_KEY, code);
+  return code;
+}
+
+export function setSyncCode(code: string): void {
+  window.localStorage.setItem(SYNC_KEY, code.toUpperCase());
+}
+
+export async function fetchRemoteFavorites(code: string): Promise<Array<string>> {
+  const { data, error } = await supabase.rpc("get_favorites", { _code: code });
+  if (error !== null) {
+    throw new Error(error.message);
+  }
+  return data;
+}
+
+export async function saveRemoteFavorites(code: string, ids: Array<string>): Promise<void> {
+  const { error } = await supabase.rpc("save_favorites", { _code: code, _ids: ids });
+  if (error !== null) {
+    throw new Error(error.message);
+  }
+}

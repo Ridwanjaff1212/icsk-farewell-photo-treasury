@@ -45,7 +45,7 @@ export function UploadPanel({ open, onClose, onUploaded }: Props): ReactElement 
     const next = Array.from(list)
       .filter((f) => f.type.startsWith("image/"))
       .map((file) => ({ file, preview: URL.createObjectURL(file) }));
-    setPicked((prev) => [...prev, ...next].slice(0, 20));
+    setPicked((prev) => [...prev, ...next]);
   };
 
   const reset = (): void => {
@@ -63,13 +63,23 @@ export function UploadPanel({ open, onClose, onUploaded }: Props): ReactElement 
     }
     setBusy(true);
     window.localStorage.setItem(NAME_KEY, `${name.trim()}|${role.trim()}`);
-    const results = await Promise.allSettled(
-      picked.map(async (p) => {
+    const queue = [...picked];
+    const results: Array<PromiseSettledResult<string>> = [];
+    const worker = async (): Promise<void> => {
+      const p = queue.shift();
+      if (p === undefined) {
+        return;
+      }
+      try {
         const id = await uploadPhoto({ file: p.file, guestName: name, guestRole: role, caption });
-        setDone((d) => d + 1);
-        return id;
-      }),
-    );
+        results.push({ status: "fulfilled", value: id });
+      } catch (error: unknown) {
+        results.push({ status: "rejected", reason: error });
+      }
+      setDone((d) => d + 1);
+      await worker();
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
     const ids = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
     const failed = results.length - ids.length;
     setBusy(false);
@@ -91,7 +101,7 @@ export function UploadPanel({ open, onClose, onUploaded }: Props): ReactElement 
       <div className="animate-rise flex h-full w-full max-w-xl flex-col border-l border-border bg-background">
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">ICSK · Class 10</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">Farewell 2k26 · Live Photo Wall</p>
             <h2 className="font-display text-3xl italic">Add your photos</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="grid size-10 place-items-center border border-border hover:bg-accent">
@@ -111,11 +121,11 @@ export function UploadPanel({ open, onClose, onUploaded }: Props): ReactElement 
               <label className="flex cursor-pointer flex-col items-start gap-6 bg-background p-5 transition-colors hover:bg-accent">
                 <Camera className="size-6" />
                 <span className="font-display text-xl italic">Take a photo</span>
-                <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+                <input type="file" accept="image/*" capture="environment" multiple className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
               </label>
             </div>
             {picked.length > 0 ? (
-              <div className="mt-4 grid grid-cols-4 gap-2">
+              <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {picked.map((p, i) => (
                   <div key={p.preview} className="group relative aspect-square overflow-hidden border border-border">
                     <img src={p.preview} alt={`Selected ${i + 1}`} className="size-full object-cover" />
@@ -131,7 +141,7 @@ export function UploadPanel({ open, onClose, onUploaded }: Props): ReactElement 
                 ))}
               </div>
             ) : null}
-            <p className="mt-2 font-mono text-[11px] text-muted-foreground">{picked.length} selected · up to 20 at once</p>
+            <p className="mt-2 font-mono text-[11px] text-muted-foreground">{picked.length} selected · add as many as you like</p>
           </section>
 
           <section className="space-y-4">

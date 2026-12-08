@@ -59,3 +59,4 @@ them unused.
 - Guests use the album without accounts: `photos` table and private `photos` storage bucket allow anon select/insert; images shown via signed URLs (workspace blocks public buckets).
 - Hearts go through the `heart_photo` security-definer RPC so guests can't edit rows directly.
 - Favorites, "mine" and hearted state are per-device in localStorage (no accounts to tie them to).
+- Starred photos sync across devices with an anonymous 6-char code via `get_favorites`/`save_favorites` security-definer RPCs (no accounts).
