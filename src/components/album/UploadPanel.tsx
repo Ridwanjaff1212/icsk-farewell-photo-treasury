@@ -97,19 +97,19 @@ export function UploadPanel({ open, onClose, onUploaded }: Props): ReactElement 
   const canSend = picked.length > 0 && name.trim() !== "" && !busy;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-background/80 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Add your photos">
+    <div className="fixed inset-0 z-50 flex justify-end bg-background/80 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Add your photos">
       <div className="animate-rise flex h-full w-full max-w-xl flex-col border-l border-border bg-background">
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">Farewell 2k26 · Live Photo Wall</p>
-            <h2 className="font-display text-3xl italic">Add your photos</h2>
+            <p className="font-mono text-[9px] uppercase tracking-[0.15em] text-muted-foreground sm:text-[11px] sm:tracking-[0.25em]">Farewell 2k26 · Live Photo Wall</p>
+            <h2 className="font-display text-2xl italic sm:text-3xl">Add your photos</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-10 place-items-center border border-border hover:bg-accent">
+          <button type="button" onClick={onClose} aria-label="Close" className="grid size-11 place-items-center border border-border transition-colors hover:bg-accent">
             <X className="size-4" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-8 overflow-y-auto px-6 py-6">
+        <div className="flex-1 space-y-8 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
           <section>
             <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">01 / Choose</p>
             <div className="grid grid-cols-2 gap-px border border-border bg-border">
@@ -152,7 +152,7 @@ export function UploadPanel({ open, onClose, onUploaded }: Props): ReactElement 
           </section>
         </div>
 
-        <div className="border-t border-border p-6">
+        <div className="border-t border-border p-4 sm:p-6">
           <button
             type="button"
             disabled={!canSend}

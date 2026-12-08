@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
-import { ArrowDown, Download, Heart, Loader2, Play, Plus, RefreshCw, Star } from "lucide-react";
+import { ArrowDown, Download, Heart, Loader2, Plus, RefreshCw, Star } from "lucide-react";
 import { toast } from "sonner";
 import { downloadKeepsake, fetchPhotos, fetchRemoteFavorites, getSyncCode, heartPhoto, loadIds, saveIds, saveRemoteFavorites, setSyncCode } from "@/lib/album";
 import type { AlbumPhoto } from "@/lib/album";
@@ -38,7 +38,7 @@ function Index(): ReactElement {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [zipping, setZipping] = useState<number | null>(null);
   const [code, setCode] = useState("");
-  const [viewer, setViewer] = useState<{ index: number; slideshow: boolean } | null>(null);
+  const [viewer, setViewer] = useState<{ index: number } | null>(null);
 
   useEffect(() => {
     setFavorites(new Set(loadIds(FAV_KEY)));
@@ -89,6 +89,8 @@ function Index(): ReactElement {
   }, [photos, filter, favorites, mine]);
 
   const contributors = useMemo(() => new Set(photos.map((p) => p.guestName.toLowerCase())).size, [photos]);
+  const photoIds = useMemo(() => new Set(photos.map((photo) => photo.id)), [photos]);
+  const activeFavorites = useMemo(() => new Set([...favorites].filter((id) => photoIds.has(id))), [favorites, photoIds]);
 
   const toggleFav = (id: string): void => {
     setFavorites((prev) => {
@@ -132,14 +134,14 @@ function Index(): ReactElement {
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
-      <Intro photos={photos} onAdd={() => { setUploadOpen(true); }} />
+      <Intro onAdd={() => { setUploadOpen(true); }} />
 
       <section id="album" className="border-y border-border">
         <div className="mx-auto grid max-w-7xl grid-cols-2 md:grid-cols-4">
           <Stat label="Photographs" value={photos.length} />
           <Stat label="Contributors" value={contributors} />
           <Stat label="Hearts" value={photos.reduce((sum, p) => sum + p.hearts, 0)} />
-          <Stat label="Your stars" value={favorites.size} />
+          <Stat label="Your stars" value={activeFavorites.size} />
         </div>
       </section>
 
@@ -153,8 +155,8 @@ function Index(): ReactElement {
       </div>
 
       <div className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 md:px-8">
-          <div className="flex gap-px border border-border bg-border" role="tablist" aria-label="Filter photos">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:px-4 md:px-8">
+          <div className="flex min-w-0 flex-1 gap-px border border-border bg-border md:flex-none" role="tablist" aria-label="Filter photos">
             {(["all", "favorites", "mine"] as const).map((f) => (
               <button
                 key={f}
@@ -162,30 +164,22 @@ function Index(): ReactElement {
                 role="tab"
                 aria-selected={filter === f}
                 onClick={() => { setFilter(f); }}
-                className={`px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] transition-colors md:px-4 ${filter === f ? "bg-primary text-primary-foreground" : "bg-background hover:bg-accent"}`}
+                className={`min-w-0 flex-1 whitespace-nowrap px-2 py-2 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors sm:flex-none sm:px-3 sm:text-[11px] sm:tracking-[0.2em] md:px-4 ${filter === f ? "bg-primary text-primary-foreground" : "bg-background hover:bg-accent"}`}
               >
                 {f === "all" ? "Everyone" : f === "favorites" ? "Starred" : "Mine"}
               </button>
             ))}
           </div>
-          <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={shown.length === 0}
-            onClick={() => { setViewer({ index: 0, slideshow: true }); }}
-            className="flex items-center gap-2 border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] hover:bg-accent disabled:opacity-30"
-          >
-            <Play className="size-3.5" /> <span className="hidden sm:inline">Slideshow</span>
-          </button>
-          <button
-            type="button"
-            disabled={zipping !== null}
-            onClick={keepsake}
-            className="flex items-center gap-2 border border-border px-3 py-2 font-mono text-[11px] uppercase tracking-[0.2em] hover:bg-accent disabled:opacity-60"
-          >
-            {zipping === null ? <Download className="size-3.5" /> : <Loader2 className="size-3.5 animate-spin" />}
-            <span className="hidden sm:inline">{zipping === null ? "Keepsake" : `${zipping}/${favorites.size}`}</span>
-          </button>
+          <div className="flex shrink-0 gap-1 sm:gap-2">
+            <button
+              type="button"
+              disabled={zipping !== null}
+              onClick={keepsake}
+              className="flex min-h-11 items-center gap-2 border border-border px-2 font-mono text-[11px] uppercase tracking-[0.2em] transition-colors hover:bg-accent disabled:opacity-60 sm:px-3"
+            >
+              {zipping === null ? <Download className="size-3.5" /> : <Loader2 className="size-3.5 animate-spin" />}
+              <span className="hidden sm:inline">{zipping === null ? "Keepsake" : `${zipping}/${activeFavorites.size}`}</span>
+            </button>
           </div>
         </div>
       </div>
@@ -211,7 +205,7 @@ function Index(): ReactElement {
               priority={i < 4}
               fav={favorites.has(p.id)}
               hearted={hearted.has(p.id)}
-              onOpen={() => { setViewer({ index: i, slideshow: false }); }}
+              onOpen={() => { setViewer({ index: i }); }}
               onFav={() => { toggleFav(p.id); }}
               onHeart={() => { heart(p.id); }}
             />
@@ -240,10 +234,9 @@ function Index(): ReactElement {
         <Viewer
           photos={shown}
           index={viewer.index}
-          slideshow={viewer.slideshow}
           favorites={favorites}
           hearted={hearted}
-          onIndex={(index) => { setViewer({ index, slideshow: viewer.slideshow }); }}
+          onIndex={(index) => { setViewer({ index }); }}
           onClose={() => { setViewer(null); }}
           onFavorite={toggleFav}
           onHeart={heart}
@@ -284,7 +277,7 @@ interface TileProps {
 
 function Tile({ photo, priority, fav, hearted, onOpen, onFav, onHeart }: TileProps): ReactElement {
   return (
-    <figure className="group animate-rise relative mb-2 break-inside-avoid overflow-hidden border border-border bg-card">
+    <figure className="group animate-rise relative mb-2 w-full break-inside-avoid overflow-hidden border border-border bg-card">
       <button type="button" onClick={onOpen} className="block w-full" aria-label={`Open photo by ${photo.guestName}`}>
         <img
           src={photo.url}
@@ -299,11 +292,11 @@ function Tile({ photo, priority, fav, hearted, onOpen, onFav, onHeart }: TilePro
           {photo.guestRole === null ? null : <p className="truncate font-mono text-[10px] uppercase tracking-[0.15em] text-muted-foreground">{photo.guestRole}</p>}
         </div>
         <div className="flex shrink-0">
-          <button type="button" aria-label="Heart" onClick={onHeart} className="flex h-8 items-center gap-1 px-2 hover:bg-accent">
+          <button type="button" aria-label="Heart" onClick={onHeart} className="flex h-10 items-center gap-1 px-2 transition-colors hover:bg-accent">
             <Heart className={`size-4 ${hearted ? "fill-current" : ""}`} />
             <span className="font-mono text-[11px]">{photo.hearts + (hearted ? 1 : 0)}</span>
           </button>
-          <button type="button" aria-label={fav ? "Remove from favorites" : "Add to favorites"} onClick={onFav} className="grid size-8 place-items-center hover:bg-accent">
+          <button type="button" aria-label={fav ? "Remove from favorites" : "Add to favorites"} onClick={onFav} className="grid size-10 place-items-center transition-colors hover:bg-accent">
             <Star className={`size-4 ${fav ? "fill-current" : ""}`} />
           </button>
         </div>
@@ -326,7 +319,7 @@ function Orbit(): ReactElement {
   return (
     <svg viewBox="0 0 400 400" aria-hidden="true" className="orbit pointer-events-none absolute -right-24 top-10 size-[70vw] max-w-[520px] opacity-40 md:right-0">
       <circle cx="200" cy="200" r="190" fill="none" stroke="var(--border)" strokeWidth="1" />
-      <circle cx="200" cy="200" r="140" fill="none" stroke="var(--border)" strokeWidth="1" strokeDasharray="2 8" />
+      <circle className="orbit-trace" cx="200" cy="200" r="140" fill="none" stroke="var(--primary)" strokeWidth="1" strokeDasharray="1 15" />
       <path id="ring" d="M200,200 m-165,0 a165,165 0 1,1 330,0 a165,165 0 1,1 -330,0" fill="none" />
       <text fill="var(--muted-foreground)" fontSize="11" letterSpacing="6">
         <textPath href="#ring">FAREWELL 2K26 · ICSK · LIVE PHOTO WALL · UNTIL WE MEET AGAIN ·</textPath>
@@ -336,17 +329,16 @@ function Orbit(): ReactElement {
   );
 }
 
-function Intro({ photos, onAdd }: { photos: Array<AlbumPhoto>; onAdd: () => void }): ReactElement {
-  const strip = photos.slice(0, 12);
+function Intro({ onAdd }: { onAdd: () => void }): ReactElement {
   return (
     <section className="relative flex min-h-[100svh] flex-col overflow-hidden">
       <Orbit />
       <Sparkle className="left-[8%] top-[22%] size-5" delay="0s" />
       <Sparkle className="right-[14%] top-[58%] size-3" delay="1.2s" />
       <Sparkle className="left-[46%] top-[12%] size-4" delay="2.1s" />
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center px-4 pt-5 md:px-8">
-        <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-muted-foreground">Indian Community School Kuwait</p>
-        <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-muted-foreground"><span className="live-dot mr-2 inline-block size-1.5 bg-primary align-middle" />Live Photo Wall</p>
+      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-5 md:px-8">
+        <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-muted-foreground sm:text-[11px] sm:tracking-[0.35em]">Indian Community School Kuwait</p>
+        <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-muted-foreground sm:text-[11px] sm:tracking-[0.35em]"><span className="live-dot mr-2 inline-block size-1.5 bg-primary align-middle" />Live Photo Wall</p>
       </div>
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 md:px-8">
@@ -384,15 +376,6 @@ function Intro({ photos, onAdd }: { photos: Array<AlbumPhoto>; onAdd: () => void
         </div>
       </div>
 
-      {strip.length > 0 ? (
-        <div className="relative border-t border-border py-3" aria-hidden="true">
-          <div className="animate-marquee flex w-max gap-3">
-            {[...strip, ...strip].map((p, i) => (
-              <img key={`${p.id}-${i}`} src={p.url} alt="" className="h-24 w-auto grayscale transition hover:grayscale-0 md:h-32" />
-            ))}
-          </div>
-        </div>
-      ) : null}
     </section>
   );
 }

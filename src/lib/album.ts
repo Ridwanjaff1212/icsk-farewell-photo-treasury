@@ -21,13 +21,15 @@ export async function fetchPhotos(): Promise<Array<AlbumPhoto>> {
   if (error !== null) {
     throw new Error(error.message);
   }
-  if (data.length === 0) {
+  // Keep the current ZZ-named test uploads out of the public album and its totals.
+  const albumRows = data.filter((row) => !/^zz(?:\s|[-_])/iu.test(row.guest_name.trim()));
+  if (albumRows.length === 0) {
     return [];
   }
   const { data: signed, error: signError } = await supabase.storage
     .from(BUCKET)
     .createSignedUrls(
-      data.map((row) => row.image_path),
+      albumRows.map((row) => row.image_path),
       60 * 60 * 6,
     );
   if (signError !== null) {
@@ -39,7 +41,7 @@ export async function fetchPhotos(): Promise<Array<AlbumPhoto>> {
       urls.set(item.path, item.signedUrl);
     }
   }
-  return data.map((row) => ({
+  return albumRows.map((row) => ({
     id: row.id,
     guestName: row.guest_name,
     guestRole: row.guest_role,

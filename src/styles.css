@@ -113,8 +113,17 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   * {
     border-color: var(--color-border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
   }
 
   body {
@@ -150,6 +159,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   .text-silver, .animate-rise { animation: none; }
 }
 
@@ -165,29 +175,18 @@
   color: transparent;
   -webkit-text-stroke: 1.5px var(--primary);
 }
-@keyframes kenburns {
-  from { transform: scale(1); }
-  to { transform: scale(1.12) translate(-1.5%, -1%); }
-}
-@keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-@utility animate-marquee {
-  animation: marquee 60s linear infinite;
-}
 @media (prefers-reduced-motion: reduce) {
-  .animate-letter, .animate-marquee { animation: none; }
+  .animate-letter { animation: none; }
 }
 @keyframes twinkle {
   0%, 100% { opacity: 0.2; transform: scale(0.6) rotate(0deg); }
   50% { opacity: 1; transform: scale(1) rotate(45deg); }
 }
-@keyframes spin-slow { to { transform: rotate(360deg); } }
 @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+@keyframes orbit-trace { to { stroke-dashoffset: -128; } }
 .sparkle { animation: twinkle 3.2s ease-in-out infinite; }
-.orbit { animation: spin-slow 60s linear infinite; }
+.orbit-trace { animation: orbit-trace 20s linear infinite; }
 .live-dot { animation: pulse-dot 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .sparkle, .orbit, .live-dot { animation: none; }
+  .sparkle, .orbit-trace, .live-dot { animation: none; }
 }
