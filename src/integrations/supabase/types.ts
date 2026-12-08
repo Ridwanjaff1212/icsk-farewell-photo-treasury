@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      favorite_sets: {
+        Row: {
+          code: string
+          photo_ids: string[]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          photo_ids?: string[]
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          photo_ids?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       photos: {
         Row: {
           caption: string | null
@@ -50,7 +69,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_favorites: { Args: { _code: string }; Returns: string[] }
       heart_photo: { Args: { _id: string }; Returns: number }
+      save_favorites: {
+        Args: { _code: string; _ids: string[] }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
